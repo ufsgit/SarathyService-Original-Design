@@ -68,6 +68,7 @@ export class AuthService {
   logout(): void {
     localStorage.removeItem('token');
     localStorage.removeItem('currentUser');
+    localStorage.removeItem('activeBrandConfig');
     this.currentUserSubject.next(null);
     this.router.navigate(['/login']);
   }

@@ -7,7 +7,7 @@
     <span class="welcome-info">
       <i class="icon-user">👤</i> Welcome&nbsp;&nbsp;Staff Panel
     </span>
-    <span class="phone-info">+91 9847771177 / 04742729610</span>
+    <span class="phone-info">{{ brandService.activeBrand()?.brand_phone || '+91 9847771177 / 04742729610' }}</span>
     <a class="logout-link" (click)="auth.logout()">→ Logout</a>
   </div>
 </header>

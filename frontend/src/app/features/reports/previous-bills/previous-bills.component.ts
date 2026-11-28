@@ -16,6 +16,7 @@ import { environment } from '../../../../environments/environment';
 export class PreviousBillsComponent implements OnInit {
   bills = signal<any[]>([]);
   isLoading = signal<boolean>(false);
+  errorMessage = signal<string | null>(null);
   type = 'labour'; searchText = '';
   isSearchPending = false;
   isAdmin = false;
@@ -43,6 +44,7 @@ export class PreviousBillsComponent implements OnInit {
 
   fetchBills(): void {
     this.isLoading.set(true);
+    this.errorMessage.set(null);
 
     const params: any = {
       page: this.currentPage,
@@ -67,7 +69,7 @@ export class PreviousBillsComponent implements OnInit {
         this.isLoading.set(false);
       },
       error: () => {
-        this.notify.error('Failed to load bills');
+        this.errorMessage.set('Failed to load bills. Please try again.');
         this.isLoading.set(false);
       }
     });

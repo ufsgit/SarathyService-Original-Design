@@ -255,72 +255,48 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `getPreviousLabourBills`(
 )
 BEGIN
     DECLARE v_offset INT;
-
     SET v_offset = (p_page - 1) * p_pageSize;
 
-    -- Total Count
-    SELECT COUNT(*) AS total
-    FROM tbl_invoice_labour
-    WHERE
-        (
-            status = 0
-            OR (
-                status = 1
-                AND (insurance_id IS NULL OR insurance_id = 0)
-                AND inv_repair_typ <> 'Accidental Repair'
-            )
-        )
-        AND ready_status = 0
-        AND (p_branchId IS NULL OR inv_branch = p_branchId)
-        AND (
-            p_search = ''
-            OR in_registr LIKE CONCAT(p_search, '%')
-            OR inv_cus LIKE CONCAT(p_search, '%')
-            OR inv_pho LIKE CONCAT(p_search, '%')
-            OR inv_no LIKE CONCAT(p_search, '%')
-            OR inv_job_card_no LIKE CONCAT(p_search, '%')
+    -- Base WHERE clause
+	SET @sql_where = "WHERE status = 0 AND ready_status = 0";
+
+    -- Filter by branch (compare as CHAR to match inv_branch VARCHAR and use index)
+    IF p_branchId IS NOT NULL THEN
+        SET @sql_where = CONCAT(@sql_where, " AND inv_branch = ", QUOTE(CAST(p_branchId AS CHAR)));
+    END IF;
+
+    -- Filter by search query (prefix search)
+    IF p_search IS NOT NULL AND p_search != '' THEN
+        SET @search_val = QUOTE(CONCAT(p_search, '%'));
+        SET @sql_where = CONCAT(
+            @sql_where,
+            " AND (in_registr LIKE ", @search_val,
+            " OR inv_cus LIKE ", @search_val,
+            " OR inv_pho LIKE ", @search_val,
+            " OR inv_no LIKE ", @search_val,
+            " OR inv_job_card_no LIKE ", @search_val, ")"
         );
+    END IF;
 
-    -- Paginated Data
-    SELECT
-        l.inv_id,
-        l.in_registr,
-        l.inv_cus,
-        l.inv_cus_addres,
-        l.inv_pho,
-        l.inv_branch,
-        b.branch_name,
-        l.inv_job_card_no,
-        l.inv_no,
-        l.inv_jcard_date,
-        l.inv_repair_typ,
-        l.inv_modl,
-        l.inv_total
-    FROM tbl_invoice_labour l
-    LEFT JOIN tbl_branch b
-        ON l.inv_branch = b.b_id
-    WHERE
-        (
-            l.status = 0
-            OR (
-                l.status = 1
-                AND (l.insurance_id IS NULL OR l.insurance_id = 0)
-                AND l.inv_repair_typ <> 'Accidental Repair'
-            )
-        )
-        AND l.ready_status = 0
-        AND (p_branchId IS NULL OR l.inv_branch = p_branchId)
-        AND (
-            p_search = ''
-            OR l.in_registr LIKE CONCAT(p_search, '%')
-            OR l.inv_cus LIKE CONCAT(p_search, '%')
-            OR l.inv_pho LIKE CONCAT(p_search, '%')
-            OR l.inv_no LIKE CONCAT(p_search, '%')
-            OR l.inv_job_card_no LIKE CONCAT(p_search, '%')
-        )
-    ORDER BY l.inv_no DESC
-    LIMIT p_pageSize OFFSET v_offset;
+    -- 1. Total Count
+    SET @count_query = CONCAT("SELECT COUNT(*) AS total FROM tbl_invoice_labour ", @sql_where);
+    PREPARE count_stmt FROM @count_query;
+    EXECUTE count_stmt;
+    DEALLOCATE PREPARE count_stmt;
 
+    -- 2. Paginated Data (Deferred Join)
+    SET @data_query = CONCAT(
+        "SELECT l.inv_id, l.in_registr, l.inv_cus, l.inv_cus_addres, l.inv_pho, l.inv_branch, ",
+        "b.branch_name, l.inv_job_card_no, l.inv_no, l.inv_jcard_date, l.inv_repair_typ, l.inv_modl, l.inv_total ",
+        "FROM (SELECT inv_id FROM tbl_invoice_labour ", @sql_where, " ORDER BY inv_no DESC LIMIT ", p_pageSize, " OFFSET ", v_offset, ") AS paged_ids ",
+        "INNER JOIN tbl_invoice_labour l ON paged_ids.inv_id = l.inv_id ",
+        "LEFT JOIN tbl_branch b ON l.inv_branch = b.b_id ",
+        "ORDER BY l.inv_no DESC"
+    );
+
+    PREPARE data_stmt FROM @data_query;
+    EXECUTE data_stmt;
+    DEALLOCATE PREPARE data_stmt;
 END$$
 DELIMITER ;
 
@@ -332,59 +308,50 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `getReadyLabourBills`(
     IN branch_id INT
 )
 BEGIN
-
     DECLARE offset_val INT;
-
     SET offset_val = (page_no - 1) * page_size;
 
-    -- Total count
-    SELECT COUNT(*) AS total
-    FROM tbl_readyfor_labour i
-    WHERE i.status = 0
-    AND i.ready_status = 1
-    AND (branch_id IS NULL OR i.inv_branch = branch_id)
-    AND (
-        search_text = ''
-        OR i.in_registr LIKE CONCAT(search_text, '%')
-        OR i.inv_cus LIKE CONCAT(search_text, '%')
-        OR i.inv_job_card_no LIKE CONCAT(search_text, '%')
-        OR i.inv_no LIKE CONCAT(search_text, '%')
+    -- Base WHERE clause
+    SET @sql_where = "WHERE status = 0 AND ready_status = 1";
+
+    -- Filter by branch (compare as CHAR to match inv_branch VARCHAR and use index)
+    IF branch_id IS NOT NULL THEN
+        SET @sql_where = CONCAT(@sql_where, " AND inv_branch = ", QUOTE(CAST(branch_id AS CHAR)));
+    END IF;
+
+    -- Filter by search query (prefix search)
+    IF search_text IS NOT NULL AND search_text != '' THEN
+        SET @search_val = QUOTE(CONCAT(search_text, '%'));
+        SET @sql_where = CONCAT(
+            @sql_where,
+            " AND (in_registr LIKE ", @search_val,
+            " OR inv_cus LIKE ", @search_val,
+            " OR inv_job_card_no LIKE ", @search_val,
+            " OR inv_no LIKE ", @search_val, ")"
+        );
+    END IF;
+
+    -- 1. Total Count
+    SET @count_query = CONCAT("SELECT COUNT(*) AS total FROM tbl_readyfor_labour ", @sql_where);
+    PREPARE count_stmt FROM @count_query;
+    EXECUTE count_stmt;
+    DEALLOCATE PREPARE count_stmt;
+
+    -- 2. Paginated Data (Deferred Join)
+    SET @data_query = CONCAT(
+        "SELECT i.inv_id, i.in_registr, i.inv_cus, i.inv_pho, i.inv_cus_addres, ",
+        "b.branch_name, i.inv_branch, i.inv_job_card_no, i.inv_no, ",
+        "i.in_engine, i.in_engine AS inv_engine, i.inv_jcard_date, ",
+        "i.inv_repair_typ, i.inv_modl, i.inv_total ",
+        "FROM (SELECT inv_id FROM tbl_readyfor_labour ", @sql_where, " ORDER BY inv_id DESC LIMIT ", page_size, " OFFSET ", offset_val, ") AS paged_ids ",
+        "INNER JOIN tbl_readyfor_labour i ON paged_ids.inv_id = i.inv_id ",
+        "INNER JOIN tbl_branch b ON b.b_id = i.inv_branch ",
+        "ORDER BY i.inv_id DESC"
     );
 
-
-    -- Data
-    SELECT 
-        i.inv_id,
-        i.in_registr,
-        i.inv_cus,
-        i.inv_pho,
-        i.inv_cus_addres,
-        b.branch_name,
-        i.inv_branch,
-        i.inv_job_card_no,
-        i.inv_no,
-        i.in_engine,
-        i.in_engine AS inv_engine,
-        i.inv_jcard_date,
-        i.inv_repair_typ,
-        i.inv_modl,
-        i.inv_total
-    FROM tbl_readyfor_labour i
-    INNER JOIN tbl_branch b 
-        ON b.b_id = i.inv_branch
-    WHERE i.status = 0
-    AND i.ready_status = 1
-    AND (branch_id IS NULL OR i.inv_branch = branch_id)
-    AND (
-        search_text = ''
-        OR i.in_registr LIKE CONCAT(search_text, '%')
-        OR i.inv_cus LIKE CONCAT(search_text, '%')
-        OR i.inv_job_card_no LIKE CONCAT(search_text, '%')
-        OR i.inv_no LIKE CONCAT(search_text, '%')
-    )
-    ORDER BY i.inv_id DESC
-    LIMIT page_size OFFSET offset_val;
-
+    PREPARE data_stmt FROM @data_query;
+    EXECUTE data_stmt;
+    DEALLOCATE PREPARE data_stmt;
 END$$
 DELIMITER ;
 
@@ -1249,12 +1216,24 @@ DELIMITER ;
 
 DELIMITER $$
 CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_GetCustomerByRegistration`(
-    IN p_reg_no VARCHAR(100)
+    IN p_reg_no VARCHAR(50)
 )
 BEGIN
-    SELECT *
+    SELECT
+        c_id,
+        c_name,
+        c_address,
+        c_reg_no,
+        c_chassis_no,
+        c_engine_no,
+        model_name,
+        c_contact_no,
+        gstin_no,
+        c_sales_date,
+        c_email
     FROM customer_details
-    WHERE c_reg_no = p_reg_no;
+    WHERE c_reg_no = p_reg_no
+    LIMIT 1;
 END$$
 DELIMITER ;
 
@@ -1565,48 +1544,46 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_getPreviousInsuranceBills`(
     IN p_offset INT
 )
 BEGIN
-    -- Base where clause
-    SET @sql_where = "WHERE (status = 1 AND (insurance_id > 0 OR inv_repair_typ = 'Accidental Repair')) AND ready_status = 0";
-    
-    -- Filter by branch if provided
+    -- Base where clause (uses idx_prev_labour_main)
+    SET @sql_where = "WHERE status = 1 AND ready_status = 0";
+
+    -- Filter by branch (compare as CHAR to match inv_branch VARCHAR and use index)
     IF p_branchId IS NOT NULL THEN
-        SET @sql_where = CONCAT(@sql_where, " AND inv_branch = ", p_branchId);
+        SET @sql_where = CONCAT(@sql_where, " AND inv_branch = ", QUOTE(CAST(p_branchId AS CHAR)));
     END IF;
-    
+
     -- Filter by search query (Prefix Search Optimization)
     IF p_search IS NOT NULL AND p_search != '' THEN
-        -- Safely escape the search string for prefix search
-        SET @search_val = CONCAT(QUOTE(CONCAT(p_search, '%')));
-        SET @sql_where = CONCAT(@sql_where, " AND (in_registr LIKE ", @search_val, 
-                                            " OR inv_cus LIKE ", @search_val, 
-                                            " OR inv_pho LIKE ", @search_val, 
-                                            " OR inv_no LIKE ", @search_val, 
-                                            " OR inv_job_card_no LIKE ", @search_val, ")");
+        SET @search_val = QUOTE(CONCAT(p_search, '%'));
+        SET @sql_where = CONCAT(
+            @sql_where,
+            " AND (in_registr LIKE ", @search_val,
+            " OR inv_cus LIKE ", @search_val,
+            " OR inv_pho LIKE ", @search_val,
+            " OR inv_no LIKE ", @search_val,
+            " OR inv_job_card_no LIKE ", @search_val, ")"
+        );
     END IF;
 
     -- 1. Query for Total Count
-    SET @count_query = CONCAT("SELECT COUNT(*) as total FROM tbl_invoice_labour ", @sql_where);
+    SET @count_query = CONCAT("SELECT COUNT(*) AS total FROM tbl_invoice_labour ", @sql_where);
     PREPARE count_stmt FROM @count_query;
     EXECUTE count_stmt;
     DEALLOCATE PREPARE count_stmt;
-    
-    -- 2. Query for Paginated Results
-    -- Optimization: Using INNER JOIN instead of LEFT JOIN for branch since branch always exists
-    -- Optimization: Deferred join on tbl_invoice_labour using nested query for ids
-    SET @limit_clause = CONCAT(" LIMIT ", p_limit, " OFFSET ", p_offset);
-    
+
+    -- 2. Query for Paginated Results (Deferred Join)
     SET @data_query = CONCAT(
-        "SELECT t.inv_id, t.in_registr, t.inv_cus, t.inv_cus_addres, t.inv_pho, t.inv_branch, b.branch_name, t.inv_job_card_no, t.inv_no, t.inv_jcard_date, t.inv_repair_typ, t.inv_modl, t.inv_total ",
-        "FROM (SELECT inv_id FROM tbl_invoice_labour ", @sql_where, " ORDER BY inv_id DESC", @limit_clause, ") as paged_ids ",
+        "SELECT t.inv_id, t.in_registr, t.inv_cus, t.inv_cus_addres, t.inv_pho, t.inv_branch, ",
+        "b.branch_name, t.inv_job_card_no, t.inv_no, t.inv_jcard_date, t.inv_repair_typ, t.inv_modl, t.inv_total ",
+        "FROM (SELECT inv_id FROM tbl_invoice_labour ", @sql_where, " ORDER BY inv_id DESC LIMIT ", p_limit, " OFFSET ", p_offset, ") AS paged_ids ",
         "INNER JOIN tbl_invoice_labour t ON paged_ids.inv_id = t.inv_id ",
         "INNER JOIN tbl_branch b ON t.inv_branch = b.b_id ",
         "ORDER BY t.inv_no DESC"
     );
-    
+
     PREPARE data_stmt FROM @data_query;
     EXECUTE data_stmt;
     DEALLOCATE PREPARE data_stmt;
-
 END$$
 DELIMITER ;
 
@@ -1618,33 +1595,47 @@ CREATE DEFINER=`root`@`localhost` PROCEDURE `sp_getReadyInsuranceBills`(
     IN p_offset INT
 )
 BEGIN
-    -- 1. Get total count
-    SELECT COUNT(*) AS total 
-    FROM tbl_readyfor_labour i
-    WHERE i.status = 1 AND i.ready_status = 1
-      AND (p_branchId IS NULL OR p_branchId = '' OR i.inv_branch = p_branchId)
-      AND (p_search IS NULL OR p_search = '' OR 
-           i.in_registr LIKE CONCAT(p_search, '%') OR 
-           i.inv_cus LIKE CONCAT(p_search, '%') OR 
-           i.inv_job_card_no LIKE CONCAT(p_search, '%') OR 
-           i.inv_no LIKE CONCAT(p_search, '%'));
+    -- Base WHERE clause (uses idx_ready_labour_main)
+    SET @sql_where = "WHERE status = 1 AND ready_status = 1";
 
-    -- 2. Get paginated data
-    SELECT i.inv_id, i.in_registr, i.inv_cus, i.inv_pho, i.inv_cus_addres, 
-           b.branch_name, i.inv_branch, i.inv_job_card_no, i.inv_no, 
-           i.in_engine, i.in_engine AS inv_engine, i.inv_jcard_date, 
-           i.inv_repair_typ, i.inv_modl, i.inv_total 
-    FROM tbl_readyfor_labour i 
-    INNER JOIN tbl_branch b ON b.b_id = i.inv_branch 
-    WHERE i.status = 1 AND i.ready_status = 1
-      AND (p_branchId IS NULL OR p_branchId = '' OR i.inv_branch = p_branchId)
-      AND (p_search IS NULL OR p_search = '' OR 
-           i.in_registr LIKE CONCAT(p_search, '%') OR 
-           i.inv_cus LIKE CONCAT(p_search, '%') OR 
-           i.inv_job_card_no LIKE CONCAT(p_search, '%') OR 
-           i.inv_no LIKE CONCAT(p_search, '%'))
-    ORDER BY i.inv_id DESC 
-    LIMIT p_limit OFFSET p_offset;
+    -- Filter by branch if provided
+    IF p_branchId IS NOT NULL AND p_branchId != '' THEN
+        SET @sql_where = CONCAT(@sql_where, " AND inv_branch = ", QUOTE(p_branchId));
+    END IF;
+
+    -- Filter by search query (prefix search)
+    IF p_search IS NOT NULL AND p_search != '' THEN
+        SET @search_val = QUOTE(CONCAT(p_search, '%'));
+        SET @sql_where = CONCAT(
+            @sql_where,
+            " AND (in_registr LIKE ", @search_val,
+            " OR inv_cus LIKE ", @search_val,
+            " OR inv_job_card_no LIKE ", @search_val,
+            " OR inv_no LIKE ", @search_val, ")"
+        );
+    END IF;
+
+    -- 1. Total Count
+    SET @count_query = CONCAT("SELECT COUNT(*) AS total FROM tbl_readyfor_labour ", @sql_where);
+    PREPARE count_stmt FROM @count_query;
+    EXECUTE count_stmt;
+    DEALLOCATE PREPARE count_stmt;
+
+    -- 2. Paginated Data (Deferred Join)
+    SET @data_query = CONCAT(
+        "SELECT i.inv_id, i.in_registr, i.inv_cus, i.inv_pho, i.inv_cus_addres, ",
+        "b.branch_name, i.inv_branch, i.inv_job_card_no, i.inv_no, ",
+        "i.in_engine, i.in_engine AS inv_engine, i.inv_jcard_date, ",
+        "i.inv_repair_typ, i.inv_modl, i.inv_total ",
+        "FROM (SELECT inv_id FROM tbl_readyfor_labour ", @sql_where, " ORDER BY inv_id DESC LIMIT ", p_limit, " OFFSET ", p_offset, ") AS paged_ids ",
+        "INNER JOIN tbl_readyfor_labour i ON paged_ids.inv_id = i.inv_id ",
+        "INNER JOIN tbl_branch b ON b.b_id = i.inv_branch ",
+        "ORDER BY i.inv_id DESC"
+    );
+
+    PREPARE data_stmt FROM @data_query;
+    EXECUTE data_stmt;
+    DEALLOCATE PREPARE data_stmt;
 END$$
 DELIMITER ;
 

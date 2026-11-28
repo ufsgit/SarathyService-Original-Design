@@ -20,6 +20,7 @@ export class ReadyBillsComponent implements OnInit {
   pageSize = signal<number>(10);
   currentPage = signal<number>(1);
   loading = signal<boolean>(false);
+  errorMessage = signal<string | null>(null);
 
   totalPages = computed(() => Math.ceil(this.totalItems() / this.pageSize()));
 
@@ -65,6 +66,7 @@ export class ReadyBillsComponent implements OnInit {
   }
 
   loadBills() {
+    this.errorMessage.set(null);
     this.loading.set(true);
     const params: any = {
       page: this.currentPage(),
@@ -88,7 +90,7 @@ export class ReadyBillsComponent implements OnInit {
         this.loading.set(false);
       },
       error: () => {
-        this.notify.error('Failed to load bills');
+        this.errorMessage.set('Failed to load bills. Please try again.');
         this.loading.set(false);
       }
     });

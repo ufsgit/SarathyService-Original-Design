@@ -8,6 +8,7 @@ export interface BrandConfig {
   brand_name: string;
   brand_color: string;
   brand_status: number;
+  brand_phone?: string;
 }
 
 @Injectable({
@@ -15,6 +16,7 @@ export interface BrandConfig {
 })
 export class BrandService {
   private readonly BASE_URL = environment.apiUrl;
+  private readonly BRAND_CACHE_KEY = 'activeBrandConfig';
   
   // Reactive Signal representing the active brand config globally
   readonly activeBrand = signal<BrandConfig | null>(null);
@@ -22,12 +24,38 @@ export class BrandService {
   constructor(private http: HttpClient) {}
 
   /**
-   * Loads the active brand configuration from the backend.
-   * Angular waits for the returned Promise to resolve before booting.
+   * Loads the active brand configuration.
+   * Uses localStorage cache for instant boot in new tabs, refreshing in background.
    */
   async loadBrandConfig(): Promise<void> {
+    const cached = this.getCachedBrand();
+    if (cached) {
+      this.activeBrand.set(cached);
+      this.applyBrandColors(cached.brand_color);
+      return;
+    }
+
+    await this.fetchAndCacheBrand();
+  }
+
+  /**
+   * Forces a fresh fetch from /api/brand/active and updates cache.
+   */
+  async refreshBrandConfig(): Promise<void> {
+    await this.fetchAndCacheBrand();
+  }
+
+  private getCachedBrand(): BrandConfig | null {
     try {
-      console.log('🔄 Loading brand configuration via provideAppInitializer...');
+      const raw = localStorage.getItem(this.BRAND_CACHE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async fetchAndCacheBrand(): Promise<void> {
+    try {
       const response = await firstValueFrom(
         this.http.get<{ success: boolean; data: BrandConfig }>(`${this.BASE_URL}/brand/active`)
       );
@@ -37,16 +65,18 @@ export class BrandService {
         brand.brand_color = (brand.brand_color || '').trim();
         
         this.activeBrand.set(brand);
-        console.log('✅ Frontend active brand loaded successfully:', brand);
-        
         this.applyBrandColors(brand.brand_color);
-      } else {
-        console.warn('⚠️ No active brand returned, using default style');
+        try {
+          localStorage.setItem(this.BRAND_CACHE_KEY, JSON.stringify(brand));
+        } catch {}
+      } else if (!this.activeBrand()) {
         this.applyBrandColors('#f36f21'); // Fallback orange
       }
     } catch (error) {
       console.error('❌ Failed to fetch brand config:', error);
-      this.applyBrandColors('#f36f21'); // Fallback orange
+      if (!this.activeBrand()) {
+        this.applyBrandColors('#f36f21'); // Fallback orange
+      }
     }
   }
 

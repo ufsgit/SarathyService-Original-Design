@@ -2,6 +2,7 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, NavigationEnd } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
+import { BrandService } from '../../../services/brand.service';
 import { filter } from 'rxjs/operators';
 
 @Component({
@@ -14,7 +15,7 @@ import { filter } from 'rxjs/operators';
 export class StaffLayoutComponent implements OnInit {
   breadcrumb = 'Home';
 
-  constructor(public auth: AuthService, private router: Router) {}
+  constructor(public auth: AuthService, public brandService: BrandService, private router: Router) {}
 
   ngOnInit() {
     this.router.events.pipe(

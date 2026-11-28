@@ -27,6 +27,10 @@
 
     <!-- Table Section -->
     <div class="table-outer-wrapper">
+      <div *ngIf="errorMessage()" style="background:#fdecea;color:#b71c1c;border:1px solid #f5c6cb;padding:10px 14px;margin-bottom:10px;border-radius:4px;display:flex;justify-content:space-between;align-items:center;">
+        <span>{{ errorMessage() }}</span>
+        <button type="button" (click)="loadBills()" style="background:#d12a2a;color:#fff;border:none;padding:4px 12px;border-radius:3px;cursor:pointer;">Retry</button>
+      </div>
       <div class="table-container">
         <table class="legacy-table">
           <thead>

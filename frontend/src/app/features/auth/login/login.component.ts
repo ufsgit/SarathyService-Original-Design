@@ -36,6 +36,7 @@ export class LoginComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    this.brandService.refreshBrandConfig();
     const brand = this.brandService.getBrandConfig();
     if (brand) {
       const name = brand.brand_name?.toUpperCase() || '';
