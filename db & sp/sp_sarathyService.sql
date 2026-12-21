@@ -1508,7 +1508,10 @@ BEGIN
                 COALESCE(SUM(CAST(NULLIF(lc.lc_sgst_a, '''') AS DECIMAL(12,2))), 0) as total_sgst,
                 COALESCE(SUM(CAST(NULLIF(lc.lc_cgst_a, '''') AS DECIMAL(12,2))), 0) as total_cgst,
                 COALESCE(SUM(CAST(NULLIF(lc.lc_cess, '''') AS DECIMAL(12,2))), 0) as total_kfc,
-                COALESCE(SUM(CAST(NULLIF(lc.lc_amount, '''') AS DECIMAL(12,2))), 0) as grand_total
+                COALESCE(SUM(CAST(NULLIF(lc.lc_amount, '''') AS DECIMAL(12,2))), 0) as grand_total,
+                COALESCE(SUM(CASE WHEN TRIM(LOWER(COALESCE(lc.lc_type, ''''))) NOT IN (''free service'', ''free'', ''expense'') THEN CAST(NULLIF(lc.lc_rate, '''') AS DECIMAL(12,2)) ELSE 0 END), 0) as total_paid_amount,
+                COALESCE(SUM(CASE WHEN TRIM(LOWER(COALESCE(lc.lc_type, ''''))) IN (''free service'', ''free'') THEN CAST(NULLIF(lc.lc_rate, '''') AS DECIMAL(12,2)) ELSE 0 END), 0) as total_free_amount,
+                COALESCE(SUM(CASE WHEN TRIM(LOWER(COALESCE(lc.lc_type, ''''))) = ''expense'' THEN CAST(NULLIF(lc.lc_rate, '''') AS DECIMAL(12,2)) ELSE 0 END), 0) as total_expense_amount
             FROM tbl_invoice_labour_cost lc
             JOIN tbl_invoice_labour i ON i.inv_id = lc.ic_inv_id ', v_where);
 
