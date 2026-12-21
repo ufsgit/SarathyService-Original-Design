@@ -44,7 +44,8 @@ function fmtDate(d) {
 /**
  * Generate a Tax Invoice PDF that EXACTLY matches the Sarathy Motors template.
  */
-function generateInvoicePDF(inv, items) {
+function generateInvoicePDF(inv, items, options = {}) {
+    const includeGatePass = options.includeGatePass !== false;
     console.log("generateInvoicePDF inv:", inv);
     return new Promise(function (resolve, reject) {
         try {
@@ -281,7 +282,7 @@ function generateInvoicePDF(inv, items) {
                     idx + 1,
                     item.lc_lab_code || '',
                     name,
-                    fmt(item.lc_rate, 0),
+                    p(item.lc_rate) % 1 === 0 ? fmt(item.lc_rate, 0) : fmt(item.lc_rate, 2),
                     fmt(disc, 2),
                     fmt(taxable, 2),
                     fmt(item.lc_sgst_p, 0),
@@ -387,54 +388,56 @@ function generateInvoicePDF(inv, items) {
             doc.font(FONT_REG).fontSize(8).text('Authorised Signatory', R - sWd, fY + 4, { width: sWd, align: 'center' });
 
             // --- GATE PASS SECTION ---
-            // Check if there is enough space on the current page
-            if (fY + 160 > doc.page.height - 30) {
-                doc.addPage();
+            if (includeGatePass) {
+                // Check if there is enough space on the current page
+                if (fY + 160 > doc.page.height - 30) {
+                    doc.addPage();
+                }
+                // Position it at the bottom of the page
+                y = doc.page.height - 160;
+
+                doc.moveTo(L, y).lineTo(R, y).dash(3, { space: 3 }).lineWidth(0.8).strokeColor('#000').stroke();
+                doc.undash(); 
+                y += 10;
+
+                doc.font(FONT_BOLD).fontSize(12).text('Gate Pass', L, y, { width: W, align: 'center' });
+                y += 20;
+
+                const gpCol1 = L;
+                const gpCol2 = L + 185;
+                const gpCol3 = L + 365;
+
+                const drawGpField = (lbl, val, x, yy) => {
+                    doc.font(FONT_BOLD).fontSize(8).text(lbl, x, yy, { width: 75 });
+                    doc.font(FONT_REG).text(': ' + (val || ''), x + 75, yy, { width: 100 });
+                };
+
+                drawGpField('Job Card No.', inv.inv_job_card_no, gpCol1, y);
+                drawGpField('Invoice no', inv.inv_no, gpCol2, y);
+                drawGpField('Chase No.', inv.inv_chassis, gpCol3, y);
+                y += 14;
+
+                drawGpField('Jobcard Date', fmtDate(inv.inv_jcard_date), gpCol1, y);
+                drawGpField('Service Advisor', inv.inv_advisername, gpCol2, y);
+                drawGpField('Engine No', inv.in_engine, gpCol3, y);
+                y += 14;
+
+                drawGpField('Invoice Date', fmtDate(inv.inv_inv_date), gpCol1, y);
+                drawGpField('Vehicle No.', inv.in_registr, gpCol2, y);
+                drawGpField('Mechanic Name', inv.inv_mechna, gpCol3, y);
+                y += 14;
+
+                drawGpField('Model Name', inv.inv_modl, gpCol1, y);
+                y += 25; 
+                
+                const sigW2 = 140;
+                const sigX2 = L + (W / 2) - (sigW2 / 2);
+                doc.moveTo(sigX2, y).lineTo(sigX2 + sigW2, y).lineWidth(0.8).stroke();
+                y += 4;
+                doc.font(FONT_REG).fontSize(8).text(inv.active_brand_title || 'SARATHY MOTORS', sigX2, y, { width: sigW2, align: 'center' });
+                y += 12;
+                doc.text('Authorised Signatory', sigX2, y, { width: sigW2, align: 'center' });
             }
-            // Position it at the bottom of the page
-            y = doc.page.height - 160;
-
-            doc.moveTo(L, y).lineTo(R, y).dash(3, { space: 3 }).lineWidth(0.8).strokeColor('#000').stroke();
-            doc.undash(); 
-            y += 10;
-
-            doc.font(FONT_BOLD).fontSize(12).text('Gate Pass', L, y, { width: W, align: 'center' });
-            y += 20;
-
-            const gpCol1 = L;
-            const gpCol2 = L + 185;
-            const gpCol3 = L + 365;
-
-            const drawGpField = (lbl, val, x, yy) => {
-                doc.font(FONT_BOLD).fontSize(8).text(lbl, x, yy, { width: 75 });
-                doc.font(FONT_REG).text(': ' + (val || ''), x + 75, yy, { width: 100 });
-            };
-
-            drawGpField('Job Card No.', inv.inv_job_card_no, gpCol1, y);
-            drawGpField('Invoice no', inv.inv_no, gpCol2, y);
-            drawGpField('Chase No.', inv.inv_chassis, gpCol3, y);
-            y += 14;
-
-            drawGpField('Jobcard Date', fmtDate(inv.inv_jcard_date), gpCol1, y);
-            drawGpField('Service Advisor', inv.inv_advisername, gpCol2, y);
-            drawGpField('Engine No', inv.in_engine, gpCol3, y);
-            y += 14;
-
-            drawGpField('Invoice Date', fmtDate(inv.inv_inv_date), gpCol1, y);
-            drawGpField('Vehicle No.', inv.in_registr, gpCol2, y);
-            drawGpField('Mechanic Name', inv.inv_mechna, gpCol3, y);
-            y += 14;
-
-            drawGpField('Model Name', inv.inv_modl, gpCol1, y);
-            y += 25; 
-            
-            const sigW2 = 140;
-            const sigX2 = L + (W / 2) - (sigW2 / 2);
-            doc.moveTo(sigX2, y).lineTo(sigX2 + sigW2, y).lineWidth(0.8).stroke();
-            y += 4;
-            doc.font(FONT_REG).fontSize(8).text(inv.active_brand_title || 'SARATHY MOTORS', sigX2, y, { width: sigW2, align: 'center' });
-            y += 12;
-            doc.text('Authorised Signatory', sigX2, y, { width: sigW2, align: 'center' });
 
             // Ensure footers apply to all pages
             function formatAmPm(date) {

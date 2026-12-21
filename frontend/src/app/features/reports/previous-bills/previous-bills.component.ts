@@ -1,4 +1,4 @@
-import { Component, OnInit, signal } from '@angular/core';
+import { Component, HostListener, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -26,6 +26,9 @@ export class PreviousBillsComponent implements OnInit {
   pageSize = 10;
   totalItems = 0;
   totalPages = 0;
+
+  showGatePassModal = false;
+  selectedBillForPdf: any = null;
 
   constructor(
     public api: ApiService, 
@@ -121,7 +124,36 @@ export class PreviousBillsComponent implements OnInit {
   openPdf(bill: any): void {
     console.log("openPdf:", bill);
     if (!bill?.inv_id) return;
-    
+
+    if (this.type === 'labour') {
+      this.selectedBillForPdf = bill;
+      this.showGatePassModal = true;
+      return;
+    }
+
+    this.generateBillPdf(bill, true);
+  }
+
+  confirmGatePassOption(includeGatePass: boolean): void {
+    const bill = this.selectedBillForPdf;
+    this.closeGatePassModal();
+    if (!bill) return;
+    this.generateBillPdf(bill, includeGatePass);
+  }
+
+  closeGatePassModal(): void {
+    this.showGatePassModal = false;
+    this.selectedBillForPdf = null;
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.showGatePassModal) {
+      this.closeGatePassModal();
+    }
+  }
+
+  private generateBillPdf(bill: any, includeGatePass: boolean): void {
     if (environment.newPDFInvoicePrint) {
       const pdfWindow = window.open('', '_blank');
       
@@ -132,7 +164,7 @@ export class PreviousBillsComponent implements OnInit {
 
       this.api.getInvoicePdfData(bill.inv_id).subscribe({
         next: (res: any) => {
-          this.invoicePdfService.generateAndOpenPDF(res.invoice, res.items, pdfWindow, pdfTitle);
+          this.invoicePdfService.generateAndOpenPDF(res.invoice, res.items, pdfWindow, pdfTitle, includeGatePass);
         },
         error: (err) => {
           if (pdfWindow) pdfWindow.close();
@@ -144,7 +176,7 @@ export class PreviousBillsComponent implements OnInit {
       const filename = `${bill.inv_job_card_no} - previous bill ${this.type}`;
       const url = this.api.getInvoicePDFUrl(bill.inv_id, filename);
       const cb = Date.now();
-      const pdfUrl = `${url}?cb=${cb}`;
+      const pdfUrl = `${url}?cb=${cb}&gatePass=${includeGatePass ? '1' : '0'}`;
       window.open(pdfUrl, '_blank');
     }
   }

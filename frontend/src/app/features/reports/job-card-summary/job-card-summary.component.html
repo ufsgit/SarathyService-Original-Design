@@ -192,16 +192,16 @@
             <td>{{r.in_engine}}</td>
             <td>{{r.inv_km}}</td>
             <td>{{r.insurance_serveyor}}</td>
-            <td>{{(r.inv_type === 'Paid Service' || r.inv_type === 'Cash') ? r.inv_total : '0'}}</td>
-            <td>{{(r.inv_type === 'Free Service' || r.inv_type === 'Free') ? r.inv_total : '0'}}</td>
-            <td>{{r.inv_type === 'Expense' ? r.inv_total : '0'}}</td>
+            <td>{{r.paid_service_amount ?? '0.00'}}</td>
+            <td>{{r.free_service_amount ?? '0.00'}}</td>
+            <td>{{r.expense_service_amount ?? '0.00'}}</td>
             <td>{{r.inv_cus_gstin}}</td>
-            <td>{{r.inv_disc_total || '0'}}</td>
-            <td>{{r.inv_taxtotal}}</td>
-            <td>{{r.inv_sgstotal}}</td>
-            <td>{{r.inv_gsttotal}}</td>
+            <td>{{r.inv_disc_total ?? '0'}}</td>
+            <td>{{r.inv_taxtotal ?? '0'}}</td>
+            <td>{{r.inv_sgstotal ?? '0'}}</td>
+            <td>{{r.inv_gsttotal ?? '0'}}</td>
             <td>{{r.inv_type}}</td>
-            <td>{{r.inv_total}}</td>
+            <td>{{r.inv_total ?? '0'}}</td>
           </tr>
           <tr *ngIf="results().length === 0 && !loading()">
             <td colspan="28" class="no-data">No data available in table</td>

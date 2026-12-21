@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, throwError } from 'rxjs';
+import { catchError, map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 @Injectable({ providedIn: 'root' })
@@ -34,12 +35,12 @@ export class ApiService {
   getPaginatedEmployees(page: number = 1, pageSize: number = 10, search: string = ''): Observable<any> {
     return this.http.get<any>(`${this.baseUrl}/employees/paginated`, { params: { page: page.toString(), pageSize: pageSize.toString(), search } });
   }
-  getMechanics(branchId?: number): Observable<any[]> {
+  getMechanics(branchId?: number | string): Observable<any[]> {
     const params: any = {};
     if (branchId) params['branchId'] = branchId.toString();
     return this.http.get<any[]>(`${this.baseUrl}/employees/mechanics`, { params });
   }
-  getAdvisors(branchId?: number): Observable<any[]> {
+  getAdvisors(branchId?: number | string): Observable<any[]> {
     const params: any = {};
     if (branchId) params['branchId'] = branchId.toString();
     return this.http.get<any[]>(`${this.baseUrl}/employees/advisors`, { params });
@@ -76,6 +77,26 @@ export class ApiService {
   updateCustomer(id: number, data: any): Observable<any> { return this.http.put(`${this.baseUrl}/customers/${id}`, data); }
   deleteCustomer(id: number): Observable<any> { return this.http.delete(`${this.baseUrl}/customers/${id}`); }
   checkRegistration(reg_no: string): Observable<any> { return this.http.post(`${this.baseUrl}/customers/check-registration`, { reg_no }); }
+  checkChassis(chassis_no: string, exclude_id?: number): Observable<{ exists: boolean; reg_no?: string | null }> {
+    const normalized = (chassis_no || '').trim().toUpperCase();
+    return this.http.post<{ exists: boolean; reg_no?: string | null }>(`${this.baseUrl}/customers/check-chassis`, { chassis_no: normalized, exclude_id }).pipe(
+      catchError((err) => {
+        if (err.status === 404) {
+          return this.getPaginatedCustomers(1, 50, normalized).pipe(
+            map((res: any) => {
+              const rows: any[] = res?.data || [];
+              const match = rows.find(r =>
+                (r.c_chassis_no || '').trim().toUpperCase() === normalized &&
+                (!exclude_id || Number(r.c_id) !== Number(exclude_id))
+              );
+              return { exists: !!match, reg_no: match?.c_reg_no || null };
+            })
+          );
+        }
+        return throwError(() => err);
+      })
+    );
+  }
 
   // --- Vehicle Models ---
   getModels(): Observable<any[]> { return this.http.get<any[]>(`${this.baseUrl}/models`); }
@@ -116,7 +137,7 @@ export class ApiService {
   markInvoiceReady(id: number): Observable<any> { return this.http.put(`${this.baseUrl}/invoices/${id}/ready`, {}); }
   getReadyLabourBills(params?: any): Observable<any> { return this.http.get<any>(`${this.baseUrl}/invoices/ready/labour`, { params }); }
   getReadyInsuranceBills(params?: any): Observable<any> { return this.http.get<any>(`${this.baseUrl}/invoices/ready/insurance`, { params }); }
-  getNextInvoiceNo(branchId: number): Observable<any> { return this.http.get<any>(`${this.baseUrl}/invoices/next-no`, { params: { branchId: branchId.toString() } }); }
+  getNextInvoiceNo(branchId: number | string): Observable<any> { return this.http.get<any>(`${this.baseUrl}/invoices/next-no`, { params: { branchId: branchId.toString() } }); }
   getServerDate(): Observable<any> { return this.http.get<any>(`${this.baseUrl}/invoices/server-date`); }
   getLabourNames(): Observable<any[]> { return this.http.get<any[]>(`${this.baseUrl}/invoices/labour-names`); }
 

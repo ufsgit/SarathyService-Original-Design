@@ -14,8 +14,7 @@ import { filter } from 'rxjs/operators';
 })
 export class AdminLayoutComponent implements OnInit {
   breadcrumb = 'Home';
-  openInNewTab = true;
-  // openInNewTab = false;
+  openInNewTab = false;
 
   constructor(public auth: AuthService, public brandService: BrandService, private router: Router) {}
 

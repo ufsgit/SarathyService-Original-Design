@@ -3,9 +3,13 @@ const pool = require('../config/db');
 const sanitizeCustomerInput = (payload = {}) => {
     const sanitizedContactNo = String(payload.c_contact_no || '').replace(/\D/g, '').slice(0, 10);
     const sanitizedGstinNo = String(payload.gstin_no || '').replace(/[^0-9a-z]/gi, '').slice(0, 15).toUpperCase();
+    const sanitizedRegNo = String(payload.c_reg_no || '').trim().toUpperCase();
+    const sanitizedChassisNo = String(payload.c_chassis_no || '').trim().toUpperCase();
 
     return {
         ...payload,
+        c_reg_no: sanitizedRegNo,
+        c_chassis_no: sanitizedChassisNo,
         c_contact_no: sanitizedContactNo,
         gstin_no: sanitizedGstinNo
     };
@@ -204,6 +208,36 @@ exports.checkRegistration = async (req, res) => {
     }
 };
 
+// Check if chassis number is unique
+exports.checkChassis = async (req, res) => {
+    try {
+        const chassisNo = String(req.body.chassis_no || '').trim().toUpperCase();
+        const excludeId = req.body.exclude_id;
+
+        if (!chassisNo) {
+            return res.json({ exists: false, reg_no: null });
+        }
+
+        let query = 'SELECT c_id, c_reg_no FROM customer_details WHERE c_chassis_no = ?';
+        const params = [chassisNo];
+
+        if (excludeId) {
+            query += ' AND c_id != ?';
+            params.push(excludeId);
+        }
+
+        query += ' LIMIT 1';
+        const [rows] = await pool.query(query, params);
+        res.json({
+            exists: rows.length > 0,
+            reg_no: rows.length > 0 ? rows[0].c_reg_no : null
+        });
+    } catch (error) {
+        console.error('checkChassis error:', error);
+        res.status(500).json({ message: 'Server error' });
+    }
+};
+
 // exports.checkRegistration = async (req, res) => {
 //     try {
 //         const { reg_no } = req.body;
@@ -297,6 +331,19 @@ exports.create = async (req, res) => {
         if (existing.length > 0) {
             return res.status(400).json({
                 message: "Customer already exists with this Registration Number"
+            });
+        }
+
+        const [existingChassis] = await pool.query(
+            "SELECT c_id, c_reg_no FROM customer_details WHERE c_chassis_no = ? LIMIT 1",
+            [c_chassis_no]
+        );
+
+        if (existingChassis.length > 0) {
+            return res.status(400).json({
+                message: existingChassis[0].c_reg_no
+                    ? `Chassis Number already exists for Registration No: ${existingChassis[0].c_reg_no}`
+                    : "Customer already exists with this Chassis Number"
             });
         }
 
@@ -397,6 +444,19 @@ exports.update = async (req, res) => {
         if (existing.length > 0) {
             return res.status(409).json({
                 message: "Another customer already exists with this Registration Number"
+            });
+        }
+
+        const [existingChassis] = await pool.query(
+            "SELECT c_id, c_reg_no FROM customer_details WHERE c_chassis_no = ? AND c_id != ? LIMIT 1",
+            [c_chassis_no, id]
+        );
+
+        if (existingChassis.length > 0) {
+            return res.status(409).json({
+                message: existingChassis[0].c_reg_no
+                    ? `Chassis Number already exists for Registration No: ${existingChassis[0].c_reg_no}`
+                    : "Another customer already exists with this Chassis Number"
             });
         }
 

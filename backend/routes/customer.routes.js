@@ -11,6 +11,7 @@ router.get('/:id', verifyToken, customerController.getById);
 router.post('/', verifyToken, customerController.create);
 router.post('/datatable', verifyToken, customerController.dataTable);
 router.post('/check-registration', verifyToken, customerController.checkRegistration);
+router.post('/check-chassis', verifyToken, customerController.checkChassis);
 router.put('/:id', verifyToken, customerController.update);
 router.delete('/:id', verifyToken, customerController.remove);
 

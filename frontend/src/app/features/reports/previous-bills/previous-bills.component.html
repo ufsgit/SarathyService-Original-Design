@@ -116,3 +116,32 @@
     </div>
   </div>
 </div>
+
+@if (showGatePassModal) {
+  <div class="gatepass-modal-overlay" (click)="closeGatePassModal()">
+    <div class="gatepass-modal-box" (click)="$event.stopPropagation()">
+      <div class="gatepass-modal-header">
+        <span>Print Invoice PDF</span>
+        <button type="button" class="gatepass-close-btn" (click)="closeGatePassModal()" aria-label="Close">&times;</button>
+      </div>
+      <div class="gatepass-modal-body">
+        @if (selectedBillForPdf) {
+          <div class="gatepass-bill-meta">
+            <strong>{{ selectedBillForPdf.in_registr }}</strong>
+            @if (selectedBillForPdf.inv_no) {
+              <span> &mdash; {{ selectedBillForPdf.inv_no }}</span>
+            }
+          </div>
+        }
+        <p class="gatepass-prompt">Do you want to generate the PDF with or without Gate Pass?</p>
+        <div class="gatepass-actions">
+          <button type="button" class="btn-gatepass-with" (click)="confirmGatePassOption(true)">With Gate Pass</button>
+          <button type="button" class="btn-gatepass-without" (click)="confirmGatePassOption(false)">Without Gate Pass</button>
+        </div>
+      </div>
+      <div class="gatepass-modal-footer">
+        <button type="button" class="btn-gatepass-cancel" (click)="closeGatePassModal()">Cancel</button>
+      </div>
+    </div>
+  </div>
+}

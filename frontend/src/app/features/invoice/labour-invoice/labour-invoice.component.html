@@ -225,8 +225,8 @@
                     (ngModelChange)="calcItem(i)" placeholder="-Select-" customClass="very-compact" [enableKeyboardNavigation]="true" [openOnEnter]="true">
                   </app-searchable-select>
                 </td>
-                <td><input type="number" [(ngModel)]="item.ic_rate" (keyup)="calcItem(i)" (keydown.enter)="focusNextLabourCode(i)" /></td>
-                <td><input type="number" [(ngModel)]="item.ic_disc_per" (keyup)="calcItem(i)" (keydown.enter)="focusNextLabourCode(i)" /></td>
+                <td><input type="number" min="0" [(ngModel)]="item.ic_rate" (ngModelChange)="calcItem(i)" (wheel)="$any($event.target).blur()" (keydown.enter)="focusNextLabourCode(i)" /></td>
+                <td><input type="number" min="0" max="100" [(ngModel)]="item.ic_disc_per" (ngModelChange)="calcItem(i)" (wheel)="$any($event.target).blur()" (keydown.enter)="focusNextLabourCode(i)" /></td>
                 <td><input type="number" [(ngModel)]="item.ic_disc" readonly (keydown.enter)="focusNextLabourCode(i)" /></td>
                 <td><input type="number" [(ngModel)]="item.ic_taxable_amt" readonly (keydown.enter)="focusNextLabourCode(i)" /></td>
                 <td><input type="number" [(ngModel)]="item.ic_sgst_p" readonly (keydown.enter)="focusNextLabourCode(i)" /></td>

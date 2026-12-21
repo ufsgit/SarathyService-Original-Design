@@ -20,18 +20,28 @@ export class InvoiceEditComponent implements OnInit {
       this.invoice=d.invoice;
       this.items=d.items.map((it:any)=>({
         ...it,
-        ic_disc_per: it.ic_disc_per || 0,
-        ic_taxable_amt: it.ic_taxable_amt || it.ic_amount || 0,
-        ic_cgst_amt: it.ic_cgst_amt || 0,
-        ic_sgst_amt: it.ic_sgst_amt || 0,
-        ic_total: it.ic_total || 0
+        ic_labour_code: it.lc_lab_code || it.ic_labour_code || '',
+        ic_particular: it.lc_lb_name || it.ic_particular || '',
+        ic_hsn: it.lc_sacode || it.ic_hsn || '998729',
+        ic_qty: it.lc_qty || it.ic_qty || 1,
+        ic_rate: +(it.lc_rate ?? it.ic_rate ?? 0),
+        ic_disc_per: +(it.lc_disc_p ?? it.ic_disc_per ?? 0),
+        ic_disc: +(it.lc_disc ?? it.ic_disc ?? 0),
+        ic_taxable_amt: +(it.lc_tax_amunt ?? it.ic_taxable_amt ?? 0),
+        ic_sgst_p: +(it.lc_sgst_p ?? it.ic_sgst_p ?? 9),
+        ic_sgst_amt: +(it.lc_sgst_a ?? it.ic_sgst_amt ?? 0),
+        ic_cgst_p: +(it.lc_cgst_p ?? it.ic_cgst_p ?? 9),
+        ic_cgst_amt: +(it.lc_cgst_a ?? it.ic_cgst_amt ?? 0),
+        ic_total: +(it.lc_amount ?? it.ic_total ?? 0),
+        ic_type: it.lc_type || it.ic_type || 'Paid Service'
       }));
       this.form={
-        inv_discount:d.invoice.inv_discount||0,
-        inv_taxable_total: d.invoice.inv_total || 0,
-        inv_cgst:d.invoice.inv_cgst || 0,
-        inv_sgst:d.invoice.inv_sgst || 0,
-        inv_final_amount:d.invoice.inv_final_amount || 0
+        ...d.invoice,
+        inv_discount: +(d.invoice.inv_disc_total ?? d.invoice.inv_discount ?? 0),
+        inv_taxable_total: +(d.invoice.inv_taxtotal ?? d.invoice.inv_taxable_total ?? 0),
+        inv_cgst: +(d.invoice.inv_gsttotal ?? d.invoice.inv_cgst ?? 0),
+        inv_sgst: +(d.invoice.inv_sgstotal ?? d.invoice.inv_sgst ?? 0),
+        inv_final_amount: +(d.invoice.inv_total ?? d.invoice.inv_final_amount ?? 0)
       };
       this.calcTotals();
     },error:()=>this.notify.error('Not found')});
@@ -64,7 +74,7 @@ export class InvoiceEditComponent implements OnInit {
     this.form.inv_sgst = +sgstTotal.toFixed(2);
     this.form.inv_discount = +discTotal.toFixed(2);
     const grandTotal = taxableTotal + cgstTotal + sgstTotal;
-    this.form.inv_total = taxableTotal;
+    this.form.inv_total = +grandTotal.toFixed(2);
     this.form.inv_final_amount = +grandTotal.toFixed(2);
   }
   isSaving = false;

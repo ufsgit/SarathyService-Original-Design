@@ -15,6 +15,9 @@ import { SearchableSelectComponent } from '../../../shared/components/searchable
 export class AddCustomerComponent implements OnInit {
   form:any={}; models:any[]=[]; modelOptions:string[]=[];
   basePath = '';
+  chassisExistsError: boolean = false;
+  duplicateChassisRegNo: string = '';
+  isSubmitting: boolean = false;
   constructor(private api:ApiService,private notify:NotificationService,public auth:AuthService,private router:Router){}
   ngOnInit(){
     this.basePath = this.auth.isAdmin ? '/admin' : '/staff';
@@ -55,7 +58,33 @@ export class AddCustomerComponent implements OnInit {
   sanitizeGstinNo(){
     this.form.gstin_no = (this.form.gstin_no || '').replace(/[^0-9a-z]/gi, '').slice(0, 15).toUpperCase();
   }
+  onChassisChange(value: string){
+    this.form.c_chassis_no = (value || '').toUpperCase();
+    this.chassisExistsError = false;
+    this.duplicateChassisRegNo = '';
+  }
+  onChassisBlur(){
+    const chassis = (this.form.c_chassis_no || '').trim().toUpperCase();
+    this.form.c_chassis_no = chassis;
+    if (!chassis) {
+      this.chassisExistsError = false;
+      this.duplicateChassisRegNo = '';
+      return;
+    }
+    this.api.checkChassis(chassis).subscribe({
+      next: (res) => {
+        this.chassisExistsError = res.exists;
+        this.duplicateChassisRegNo = res.reg_no || '';
+        if (this.chassisExistsError) {
+          this.notify.error(res.reg_no ? `Chassis number already exists for Registration No: ${res.reg_no}` : `Chassis number already exists (${chassis})`);
+        }
+      }
+    });
+  }
   onSubmit(){
+    if (this.isSubmitting) return;
+    this.form.c_reg_no = (this.form.c_reg_no || '').trim().toUpperCase();
+    this.form.c_chassis_no = (this.form.c_chassis_no || '').trim().toUpperCase();
     if(!this.form.c_name||!this.form.c_reg_no||!this.form.c_chassis_no||!this.form.c_engine_no||!this.form.model_name){
       this.notify.error('Customer Name, Reg No, Chassis No, Engine No, and Model Name are required');
       return;
@@ -70,6 +99,27 @@ export class AddCustomerComponent implements OnInit {
       this.notify.error('GSTIN must not exceed 15 characters');
       return;
     }
-    this.api.createCustomer(this.form).subscribe({next:()=>{this.notify.success('Created');const base = this.auth.isAdmin ? '/admin' : '/staff';this.router.navigate([`${base}/customer/list`]);},error:(e:any)=>this.notify.error(e.error?.message||'Error')});
+    this.isSubmitting = true;
+    this.api.checkChassis(this.form.c_chassis_no).subscribe({
+      next: (checkRes) => {
+        if (checkRes.exists) {
+          this.isSubmitting = false;
+          this.chassisExistsError = true;
+          this.duplicateChassisRegNo = checkRes.reg_no || '';
+          this.notify.error(checkRes.reg_no ? `Chassis number already exists for Registration No: ${checkRes.reg_no}` : `Chassis number already exists (${this.form.c_chassis_no})`);
+          return;
+        }
+        this.api.createCustomer(this.form).subscribe({
+          next:()=>{this.isSubmitting=false;this.notify.success('Created');const base = this.auth.isAdmin ? '/admin' : '/staff';this.router.navigate([`${base}/customer/list`]);},
+          error:(e:any)=>{this.isSubmitting=false;if((e.error?.message||'').toLowerCase().includes('chassis'))this.chassisExistsError=true;this.notify.error(e.error?.message||'Error');}
+        });
+      },
+      error: () => {
+        this.api.createCustomer(this.form).subscribe({
+          next:()=>{this.isSubmitting=false;this.notify.success('Created');const base = this.auth.isAdmin ? '/admin' : '/staff';this.router.navigate([`${base}/customer/list`]);},
+          error:(e:any)=>{this.isSubmitting=false;if((e.error?.message||'').toLowerCase().includes('chassis'))this.chassisExistsError=true;this.notify.error(e.error?.message||'Error');}
+        });
+      }
+    });
   }
 }

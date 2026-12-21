@@ -251,8 +251,8 @@
                     customClass="very-compact">
                   </app-searchable-select>
                 </td>
-                <td><input type="number" [(ngModel)]="item.ic_rate" (keyup)="calcItem(i)" /></td>
-                <td><input type="number" [(ngModel)]="item.ic_disc_per" (keyup)="calcItem(i)" /></td>
+                <td><input type="number" min="0" [(ngModel)]="item.ic_rate" (ngModelChange)="calcItem(i)" (wheel)="$any($event.target).blur()" /></td>
+                <td><input type="number" min="0" max="100" [(ngModel)]="item.ic_disc_per" (ngModelChange)="calcItem(i)" (wheel)="$any($event.target).blur()" /></td>
                 <td><input type="number" [(ngModel)]="item.ic_disc" readonly /></td>
                 <td><input type="number" [(ngModel)]="item.ic_taxable_amt" readonly /></td>
                 <td><input type="number" [(ngModel)]="item.ic_sgst_p" readonly /></td>

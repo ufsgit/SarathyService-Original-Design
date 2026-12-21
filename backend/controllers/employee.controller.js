@@ -194,18 +194,40 @@ exports.updateLogin = async (req, res) => {
     }
 };
 
+// Resolve possible branch identifiers (b_id, branch_id, branch_name) for an incoming branchId/name
+async function resolveBranchMatchValues(branchInput) {
+    const raw = String(branchInput || '').trim();
+    if (!raw) return [];
+    const values = new Set([raw.toLowerCase()]);
+    const [branches] = await pool.query(
+        'SELECT b_id, branch_id, branch_name FROM tbl_branch WHERE CAST(b_id AS CHAR) = ? OR LOWER(TRIM(branch_name)) = LOWER(?) LIMIT 1',
+        [raw, raw]
+    );
+    if (branches.length > 0) {
+        const b = branches[0];
+        if (b.b_id != null) values.add(String(b.b_id).trim().toLowerCase());
+        if (b.branch_id != null) values.add(String(b.branch_id).trim().toLowerCase());
+        if (b.branch_name) values.add(String(b.branch_name).trim().toLowerCase());
+    }
+    return Array.from(values);
+}
+
 // Get mechanics (optionally filtered by branch)
 exports.getMechanics = async (req, res) => {
     try {
         const { branchId } = req.query;
         let query = `SELECT e.emp_id, e.e_first_name, e.e_code 
             FROM tbl_employee e 
-            WHERE e.e_designation = 'Mechanic' AND e.status = 'active'`;
+            WHERE LOWER(TRIM(e.e_designation)) LIKE '%mechanic%' AND LOWER(TRIM(e.status)) = 'active'`;
         const params = [];
         if (branchId) {
-            query += ` AND (e.e_branch = ? OR e.e_branch = (SELECT branch_name FROM tbl_branch WHERE b_id = ? LIMIT 1))`;
-            params.push(branchId, branchId);
+            const matchValues = await resolveBranchMatchValues(branchId);
+            if (matchValues.length > 0) {
+                query += ` AND LOWER(TRIM(e.e_branch)) IN (?)`;
+                params.push(matchValues);
+            }
         }
+        query += ` ORDER BY e.e_first_name ASC`;
         const [rows] = await pool.query(query, params);
         res.json(rows);
     } catch (err) {
@@ -219,12 +241,16 @@ exports.getAdvisors = async (req, res) => {
         const { branchId } = req.query;
         let query = `SELECT e.emp_id, e.e_first_name, e.e_code 
             FROM tbl_employee e 
-            WHERE e.e_designation = 'Service Advisor' AND e.status = 'active'`;
+            WHERE LOWER(TRIM(e.e_designation)) LIKE '%advisor%' AND LOWER(TRIM(e.status)) = 'active'`;
         const params = [];
         if (branchId) {
-            query += ` AND (e.e_branch = ? OR e.e_branch = (SELECT branch_name FROM tbl_branch WHERE b_id = ? LIMIT 1))`;
-            params.push(branchId, branchId);
+            const matchValues = await resolveBranchMatchValues(branchId);
+            if (matchValues.length > 0) {
+                query += ` AND LOWER(TRIM(e.e_branch)) IN (?)`;
+                params.push(matchValues);
+            }
         }
+        query += ` ORDER BY e.e_first_name ASC`;
         const [rows] = await pool.query(query, params);
         res.json(rows);
     } catch (err) {

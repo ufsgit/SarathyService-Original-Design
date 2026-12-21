@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, effect } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterModule } from '@angular/router';
@@ -33,23 +33,28 @@ export class LoginComponent implements OnInit {
     if (auth.isLoggedIn) {
       this.router.navigate([auth.isAdmin ? '/admin/dashboard' : '/staff/dashboard']);
     }
+    effect(() => {
+      this.applyBrandDisplay(this.brandService.activeBrand());
+    });
+  }
+
+  private applyBrandDisplay(brand: any): void {
+    const name = brand?.brand_name?.toUpperCase() || '';
+    if (name.includes('KTM')) {
+      this.brandLogo = '/assets/KtmLogo.png';
+      this.brandName = 'KTM SERVICE';
+    } else if (name.includes('BAJAJ')) {
+      this.brandLogo = '/assets/BajajLogo.png';
+      this.brandName = 'BAJAJ SERVICE';
+    } else if (name) {
+      this.brandLogo = '';
+      this.brandName = name + ' SERVICE';
+    }
   }
 
   ngOnInit(): void {
-    this.brandService.refreshBrandConfig();
-    const brand = this.brandService.getBrandConfig();
-    if (brand) {
-      const name = brand.brand_name?.toUpperCase() || '';
-      if (name.includes('KTM')) {
-        this.brandLogo = '/assets/KtmLogo.png';
-        this.brandName = 'KTM SERVICE';
-      } else if (name.includes('BAJAJ')) {
-        this.brandLogo = '/assets/BajajLogo.png';
-        this.brandName = 'BAJAJ SERVICE';
-      } else {
-        this.brandName = name + ' SERVICE';
-      }
-    }
+    this.applyBrandDisplay(this.brandService.getBrandConfig());
+    void this.brandService.refreshBrandConfig();
   }
 
   onLogin() {

@@ -1036,7 +1036,7 @@ exports.getNextInvoiceNo = async (req, res) => {
 exports.getLabourNames = async (req, res) => {
     console.log('getLabourNames req.body:', req.body, 'req.query:', req.query, 'req.params:', req.params);
     try {
-        const [rows] = await pool.query('SELECT labour_title as l_name, sale_price as l_amount, labour_code as l_code FROM tbl_labour_code ORDER BY labour_title');
+        const [rows] = await pool.query('SELECT labour_title as l_name, sale_price as l_amount, labour_code as l_code, TRIM(repair_type) as l_repair_type FROM tbl_labour_code ORDER BY labour_title');
         res.json(rows);
     } catch (err) {
         res.status(500).json({ message: 'Server error', error: err.message });
@@ -1226,7 +1226,8 @@ exports.generatePDF = async (req, res) => {
         connectionReleased = true;
 
         const { generateInvoicePDF } = require('../utils/pdfGenerator');
-        const pdfBuffer = await generateInvoicePDF(invoice, items);
+        const includeGatePass = req.query.gatePass !== '0';
+        const pdfBuffer = await generateInvoicePDF(invoice, items, { includeGatePass });
 
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `inline; filename="${invoice.inv_no || invoice.inv_id} - invoice.pdf"`);

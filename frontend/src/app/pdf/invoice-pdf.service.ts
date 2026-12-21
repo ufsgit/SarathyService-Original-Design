@@ -74,7 +74,13 @@ export class InvoicePdfService {
    *   4. Navigate the SAME popup window to the blob URL — this is allowed
    *      because we already hold a reference to it; no second window.open() needed.
    */
-  public async generateAndOpenPDF(inv: any, items: any[], preOpenedWindow?: Window | null, documentTitle?: string): Promise<void> {
+  public async generateAndOpenPDF(
+    inv: any,
+    items: any[],
+    preOpenedWindow?: Window | null,
+    documentTitle?: string,
+    includeGatePass: boolean = true
+  ): Promise<void> {
 
     // Use the pre-opened window if caller already opened one (avoids popup blocker),
     // otherwise open a fresh popup now (only works if called directly from user click).
@@ -161,9 +167,23 @@ export class InvoicePdfService {
       const tableContent = buildTableAndSummary(inv, items);
       // We only want the signature in the main content flow now, gate pass goes to footer
       const signatureContent = buildSignatureAndGatePass(inv);
-      const gatePassContent = buildGatePass(inv);
 
-      gatePassContent.absolutePosition = { x: 30, y: 660 };
+      const content: any[] = [
+        ...headerContent,
+        ...tableContent,
+        ...signatureContent
+      ];
+
+      if (includeGatePass) {
+        const gatePassContent = buildGatePass(inv);
+        gatePassContent.absolutePosition = { x: 30, y: 660 };
+        // Add a 150px invisible spacer block to guarantee the Gate Pass never overlaps the signature.
+        // Then draw the Gate Pass at an absolute physical position at the bottom of the paper.
+        content.push(
+          { text: '', margin: [0, 150, 0, 0] },
+          gatePassContent
+        );
+      }
 
       const docDefinition: any = {
         info: documentTitle ? { title: documentTitle } : undefined,
@@ -171,16 +191,7 @@ export class InvoicePdfService {
         // Normal 30px margin for all pages. We'll use absolutePosition for the gate pass.
         pageMargins: [30, 10, 30, 30],
         defaultStyle: { font: 'Times', fontSize: 7.5, color: '#000' },
-        
-        // Add a 160px invisible spacer block to guarantee the Gate Pass never overlaps the signature.
-        // Then draw the Gate Pass at an absolute physical position at the bottom of the paper.
-        content: [
-          ...headerContent, 
-          ...tableContent, 
-          ...signatureContent,
-          { text: '', margin: [0, 150, 0, 0] },
-          gatePassContent
-        ],
+        content,
         
         footer: (currentPage: number, pageCount: number) => {
           return {

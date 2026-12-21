@@ -201,9 +201,9 @@
             <td>{{r.inv_chassis}}</td>
             <td>{{r.in_engine}}</td>
             <td>{{r.inv_km}}</td>
-            <td>{{(r.inv_type === 'Paid Service' || r.inv_type === 'Cash') ? r.inv_rate : '0'}}</td>
-            <td>{{(r.inv_type === 'Free Service' || r.inv_type === 'Free') ? r.inv_rate : '0'}}</td>
-            <td>{{r.inv_type === 'Expense' ? r.inv_rate : '0'}}</td>
+            <td>{{r.paid_service_amount ?? '0'}}</td>
+            <td>{{r.free_service_amount ?? '0'}}</td>
+            <td>{{r.expense_service_amount ?? '0'}}</td>
             <td>{{r.inv_cus_gstin}}</td>
             <td>{{r.inv_disc_total || '0'}}</td>
             <td>{{r.inv_taxtotal}}</td>

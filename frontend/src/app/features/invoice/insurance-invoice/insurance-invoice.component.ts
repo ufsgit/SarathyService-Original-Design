@@ -61,6 +61,20 @@ export class InsuranceInvoiceComponent implements OnInit {
     this.api.getBranches().subscribe(d => {
       this.branches = d;
       this.updateBranchOptions();
+      if (!this.editMode && !this.auth.isAdmin && !this.form.inv_branch) {
+        const staffBranch = this.auth.currentUser?.branchId || this.auth.currentUser?.branchName;
+        if (staffBranch) {
+          const matched = this.branches.find(b =>
+            String(b.b_id) === String(staffBranch).trim() ||
+            (b.branch_name || '').trim().toLowerCase() === String(staffBranch).trim().toLowerCase()
+          );
+          if (matched) {
+            this.form.inv_branch = matched.b_id;
+            this.loadNextNo();
+            this.loadBranchEmployees(matched.b_id, false);
+          }
+        }
+      }
     });
     this.api.getLabourNames().subscribe(d => {
       this.labourNames = d;
@@ -96,10 +110,11 @@ export class InsuranceInvoiceComponent implements OnInit {
       });
       this.form.inv_repair_typ = '';
 
-      if (this.auth.currentUser?.branchId) {
-        this.form.inv_branch = this.auth.currentUser.branchId;
+      const staffBranch = this.auth.currentUser?.branchId || this.auth.currentUser?.branchName;
+      if (staffBranch) {
+        this.form.inv_branch = staffBranch;
         this.loadNextNo();
-        this.loadBranchEmployees(this.auth.currentUser.branchId, false);
+        this.loadBranchEmployees(staffBranch, false);
       }
     }
   }
@@ -120,7 +135,10 @@ export class InsuranceInvoiceComponent implements OnInit {
         }
 
         if (this.form.inv_branch) {
-          this.form.inv_branch = +this.form.inv_branch;
+          const numericBranch = Number(this.form.inv_branch);
+          if (!isNaN(numericBranch) && numericBranch > 0) {
+            this.form.inv_branch = numericBranch;
+          }
           if (!this.isFromPreviousBills) {
             this.loadNextNo();
           }
@@ -293,7 +311,7 @@ export class InsuranceInvoiceComponent implements OnInit {
     // Intentionally left blank: disabled auto-fill job card no on date change per user request
   }
 
-  loadBranchEmployees(branchId: number, clearExisting: boolean = true) {
+  loadBranchEmployees(branchId: number | string, clearExisting: boolean = true) {
     if (clearExisting) {
       this.form.inv_advisername = '';
       this.form.inv_mechna = '';
@@ -375,28 +393,50 @@ export class InsuranceInvoiceComponent implements OnInit {
     if (found) {
       this.items[i].ic_labour_code = found.l_code;
       this.items[i].ic_particular = found.l_name;
-      this.items[i].ic_hsn = found.l_hsn || '998729'; 
-      this.items[i].ic_rate = found.l_amount; 
-      this.calcItem(i); 
+      this.items[i].ic_hsn = found.l_hsn || '998729';
+      this.items[i].ic_rate = Number(found.l_amount) || 0;
+      const rType = (found.l_repair_type || '').trim().toLowerCase();
+      if (rType === 'free service' || rType === 'free') {
+        this.items[i].ic_type = 'Free Service';
+      } else if (rType === 'expense') {
+        this.items[i].ic_type = 'Expense';
+      } else if (rType === 'paid service') {
+        this.items[i].ic_type = 'Paid Service';
+      }
+      this.calcItem(i);
     }
   }
 
-  calcItem(i: number) {
-    const item = this.items[i];
-    if (item.ic_type === 'Expense' || item.ic_type === 'Free Service') {
+  private computeItemFields(item: any) {
+    const type = (item.ic_type || '').trim().toLowerCase();
+    if (type === 'expense' || type === 'free service' || type === 'free') {
       item.ic_disc = 0;
       item.ic_taxable_amt = 0;
       item.ic_cgst_amt = 0;
       item.ic_sgst_amt = 0;
       item.ic_total = 0;
     } else {
-      const rate = item.ic_rate || 0;
-      item.ic_disc = +(rate * (item.ic_disc_per || 0) / 100).toFixed(2);
+      const rate = Math.max(0, Number(item.ic_rate) || 0);
+      const discPer = Math.min(100, Math.max(0, Number(item.ic_disc_per) || 0));
+      const cgstP = Number(item.ic_cgst_p) || 9;
+      const sgstP = Number(item.ic_sgst_p) || 9;
+      item.ic_cgst_p = cgstP;
+      item.ic_sgst_p = sgstP;
+      item.ic_disc = +(rate * discPer / 100).toFixed(2);
       item.ic_taxable_amt = +(rate - item.ic_disc).toFixed(2);
-      item.ic_cgst_amt = +(item.ic_taxable_amt * (item.ic_cgst_p / 100)).toFixed(2);
-      item.ic_sgst_amt = +(item.ic_taxable_amt * (item.ic_sgst_p / 100)).toFixed(2);
+      item.ic_cgst_amt = +(item.ic_taxable_amt * (cgstP / 100)).toFixed(2);
+      item.ic_sgst_amt = +(item.ic_taxable_amt * (sgstP / 100)).toFixed(2);
       item.ic_total = +(item.ic_taxable_amt + item.ic_cgst_amt + item.ic_sgst_amt).toFixed(2);
     }
+  }
+
+  calcItem(i: number) {
+    this.computeItemFields(this.items[i]);
+    this.calcTotals();
+  }
+
+  recalculateAllItems() {
+    this.items.forEach(item => this.computeItemFields(item));
     this.calcTotals();
   }
 
@@ -539,6 +579,7 @@ export class InsuranceInvoiceComponent implements OnInit {
       this.notify.error('Please select a valid Labour for all line items');
       return;
     }
+    this.recalculateAllItems();
     this.form.items = this.items.map(it => ({
       ...it,
       ic_rate: it.ic_rate || 0,
@@ -601,6 +642,7 @@ export class InsuranceInvoiceComponent implements OnInit {
 
   onSaveBill() {
     if (!this.validateForm(true)) return;
+    this.recalculateAllItems();
     this.form.items = this.items.map(it => ({
       ...it,
       ic_rate: it.ic_rate || 0,
@@ -644,6 +686,7 @@ export class InsuranceInvoiceComponent implements OnInit {
 
   finalizeBeforeAction(callback: Function) {
     if (!this.validateForm(true)) return;
+    this.recalculateAllItems();
     this.form.items = this.items.map(it => ({
       ...it,
       ic_rate: it.ic_rate || 0,

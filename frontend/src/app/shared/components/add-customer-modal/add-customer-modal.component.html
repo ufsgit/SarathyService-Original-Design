@@ -14,7 +14,10 @@
             </div>
             <div class="form-group">
               <label>Chassis No :</label>
-              <input type="text" [(ngModel)]="form.c_chassis_no" (ngModelChange)="form.c_chassis_no = $event.toUpperCase()" style="text-transform: uppercase;" name="chassis" placeholder="Chassis no" required>
+              <input type="text" [(ngModel)]="form.c_chassis_no" (ngModelChange)="onChassisChange($event)" (blur)="onChassisBlur()" [class.error-input]="chassisExistsError" style="text-transform: uppercase;" name="chassis" placeholder="Chassis no" required>
+              <small class="field-error" *ngIf="chassisExistsError">
+                Chassis No already exists{{ duplicateChassisRegNo ? ' (Reg No: ' + duplicateChassisRegNo + ')' : '' }}
+              </small>
             </div>
             <div class="form-group">
               <label>Customer Name:</label>
@@ -34,10 +37,13 @@
           <div class="form-col">
             <div class="form-group">
               <label>Model Name :</label>
-              <select [(ngModel)]="form.model_name" name="model" required>
-                <option value="" disabled selected>--Select--</option>
-                <option *ngFor="let m of models" [value]="m.mod_name">{{m.mod_name}}</option>
-              </select>
+              <app-searchable-select
+                [(ngModel)]="form.model_name"
+                name="model"
+                [options]="modelOptions"
+                placeholder="--Select--"
+                [enableKeyboardNavigation]="true"
+              ></app-searchable-select>
             </div>
             <div class="form-group">
               <label>Engine No :</label>
@@ -58,7 +64,7 @@
           </div>
         </div>
         <div class="form-actions">
-          <button type="submit" class="btn-submit">Submit</button>
+          <button type="submit" class="btn-submit" [disabled]="isSubmitting">Submit</button>
         </div>
       </form>
     </div>

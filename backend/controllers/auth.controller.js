@@ -13,7 +13,7 @@ exports.login = async (req, res) => {
             `SELECT l.*, e.emp_id, e.e_first_name, e.e_branch, e.e_designation, e.status, b.b_id as branch_id, b.branch_name
              FROM tbl_login l
              LEFT JOIN tbl_employee e ON e.emp_login_id = l.login_id
-             LEFT JOIN tbl_branch b ON (b.b_id = e.e_branch OR b.branch_name = e.e_branch)
+             LEFT JOIN tbl_branch b ON (CAST(b.b_id AS CHAR) = TRIM(e.e_branch) OR LOWER(TRIM(b.branch_name)) = LOWER(TRIM(e.e_branch)))
              WHERE l.uname = ?`, [username]
         );
 
@@ -125,7 +125,7 @@ exports.getProfile = async (req, res) => {
             `SELECT ld.lg_id, ld.login_id, e.e_first_name, e.e_branch, b.b_id as branch_id, b.branch_name
              FROM login_details ld
              LEFT JOIN tbl_employee e ON e.emp_id = ld.emp_id
-             LEFT JOIN tbl_branch b ON (b.b_id = e.e_branch OR b.branch_name = e.e_branch)
+             LEFT JOIN tbl_branch b ON (CAST(b.b_id AS CHAR) = TRIM(e.e_branch) OR LOWER(TRIM(b.branch_name)) = LOWER(TRIM(e.e_branch)))
              WHERE ld.lg_id = ?`, [req.user.id]
         );
         res.json(rows[0]);

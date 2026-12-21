@@ -15,7 +15,7 @@
   background: #f0f0f0;
   width: 600px;
   border-radius: 4px;
-  overflow: hidden;
+  overflow: visible;
   box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
   font-family: 'Open Sans', sans-serif;
 }
@@ -24,6 +24,7 @@
   background: #285e8e;
   padding: 10px 15px;
   color: white;
+  border-radius: 4px 4px 0 0;
 }
 
 .modal-header h5 {
@@ -76,6 +77,37 @@
   box-shadow: inset 0 1px 1px rgba(0,0,0,.075), 0 0 8px rgba(102,175,233,.6);
 }
 
+.form-group input.error-input {
+  border: 1px solid #d9534f !important;
+  background-color: #ffe6e6 !important;
+}
+
+.field-error {
+  display: block;
+  color: #d9534f;
+  font-size: 11px;
+  font-weight: 600;
+  margin-top: 3px;
+}
+
+.form-group app-searchable-select {
+  display: block;
+  width: 100%;
+}
+
+.form-group app-searchable-select ::ng-deep .select-box {
+  padding: 6px 10px;
+  min-height: 32px;
+  border-radius: 0;
+  box-sizing: border-box;
+}
+
+.form-group app-searchable-select ::ng-deep .selected-text,
+.form-group app-searchable-select ::ng-deep .option-item,
+.form-group app-searchable-select ::ng-deep .search-input {
+  font-size: 13px;
+}
+
 .form-actions {
   margin-top: 15px;
 }
@@ -100,6 +132,7 @@
   padding: 8px 15px;
   text-align: right;
   border-top: 1px solid #ddd;
+  border-radius: 0 0 4px 4px;
 }
 
 .btn-no {

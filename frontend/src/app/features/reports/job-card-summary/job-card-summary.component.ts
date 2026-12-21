@@ -172,22 +172,15 @@ export class JobCardSummaryComponent implements OnInit {
     }
   }
 
-  private exportToExcel(data: any[], filename: string) {
-    if (!data || data.length === 0) {
-      this.notify.error('No data to export');
-      return;
-    }
+  private escapeHtml(val: any): string {
+    return (val ?? '').toString()
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
 
-    const headers = [
-      'JobCard', 'JobCard Date', 'Branch Name', 'Mechanic', 'Advisor',
-      'Repair Type', 'Insurance Company', 'Model Name', 'HSN/SAC',
-      'Invoice no', 'Invoice Customer', 'Mobile Number', 'Invoice Date',
-      'Register No', 'Chassis Number', 'Engine Number', 'KM Reading',
-      'Insurance Surveyor', 'Paid Service Amount', 'Free Service Amount',
-      'Expense Service Amount', 'Customer GSTN', 'Discount', 'Taxable Amount',
-      'SGST/UTGST(9)', 'CGST(9)', 'Invoice Type', 'Invoice Amount'
-    ];
-
+  private buildSummaryExportRows(data: any[], headers: string[], dbTotals?: any): any[][] {
     const rows: any[][] = data.map(r => [
       r.inv_job_card_no || '',
       this.formatDate(r.inv_jcard_date),
@@ -207,54 +200,82 @@ export class JobCardSummaryComponent implements OnInit {
       r.in_engine || '',
       r.inv_km || '',
       r.insurance_serveyor || '',
-      (r.inv_type === 'Paid Service' || r.inv_type === 'Cash') ? r.inv_total : '0',
-      (r.inv_type === 'Free Service' || r.inv_type === 'Free') ? r.inv_total : '0',
-      r.inv_type === 'Expense' ? r.inv_total : '0',
+      r.paid_service_amount ?? '0.00',
+      r.free_service_amount ?? '0.00',
+      r.expense_service_amount ?? '0.00',
       r.inv_cus_gstin || '',
-      r.inv_disc_total || '0',
-      r.inv_taxtotal || '0',
-      r.inv_sgstotal || '0',
-      r.inv_gsttotal || '0',
+      r.inv_disc_total ?? '0',
+      r.inv_taxtotal ?? '0',
+      r.inv_sgstotal ?? '0',
+      r.inv_gsttotal ?? '0',
       r.inv_type || '',
-      r.inv_total || '0'
+      r.inv_total ?? '0'
     ]);
 
-    let totalSgst = 0, totalCgst = 0, totalTaxable = 0, totalDiscount = 0, totalInvoice = 0, totalExpense = 0, totalFree = 0, totalPaid = 0;
-    data.forEach(r => {
-      totalSgst += +(r.inv_sgstotal || 0);
-      totalCgst += +(r.inv_gsttotal || 0);
-      totalTaxable += +(r.inv_taxtotal || 0);
-      totalDiscount += +(r.inv_disc_total || 0);
-      totalInvoice += +(r.inv_total || 0);
-      const type = r.inv_type || '';
-      const total = +(r.inv_total || 0);
-      if (type === 'Paid Service' || type === 'Cash') totalPaid += total;
-      else if (type === 'Free Service' || type === 'Free') totalFree += total;
-      else if (type === 'Expense') totalExpense += total;
-    });
-
     const summaryRow = new Array(headers.length).fill('');
-    summaryRow[0] = `No.of JobCard: ${data.length}`;
-    summaryRow[18] = totalPaid.toFixed(2);
-    summaryRow[19] = totalFree.toFixed(2);
-    summaryRow[20] = totalExpense.toFixed(2);
-    summaryRow[22] = totalDiscount.toFixed(2);
-    summaryRow[23] = totalTaxable.toFixed(2);
-    summaryRow[24] = totalSgst.toFixed(2);
-    summaryRow[25] = totalCgst.toFixed(2);
-    summaryRow[27] = totalInvoice.toFixed(2);
-    
+    if (dbTotals) {
+      summaryRow[0] = `No.of JobCard: ${dbTotals.total_count ?? data.length}`;
+      summaryRow[18] = Number(dbTotals.total_paid_amount || 0).toFixed(2);
+      summaryRow[19] = Number(dbTotals.total_free_amount || 0).toFixed(2);
+      summaryRow[20] = Number(dbTotals.total_expense_amount || 0).toFixed(2);
+      summaryRow[22] = Number(dbTotals.total_discount || 0).toFixed(2);
+      summaryRow[23] = Number(dbTotals.total_taxable || 0).toFixed(2);
+      summaryRow[24] = Number(dbTotals.total_sgst || 0).toFixed(2);
+      summaryRow[25] = Number(dbTotals.total_cgst || 0).toFixed(2);
+      summaryRow[27] = Number(dbTotals.grand_total || 0).toFixed(2);
+    } else {
+      let totalSgst = 0, totalCgst = 0, totalTaxable = 0, totalDiscount = 0, totalInvoice = 0, totalExpense = 0, totalFree = 0, totalPaid = 0;
+      data.forEach(r => {
+        totalSgst += +(r.inv_sgstotal || 0);
+        totalCgst += +(r.inv_gsttotal || 0);
+        totalTaxable += +(r.inv_taxtotal || 0);
+        totalDiscount += +(r.inv_disc_total || 0);
+        totalInvoice += +(r.inv_total || 0);
+        totalPaid += +(r.paid_service_amount || 0);
+        totalFree += +(r.free_service_amount || 0);
+        totalExpense += +(r.expense_service_amount || 0);
+      });
+      summaryRow[0] = `No.of JobCard: ${data.length}`;
+      summaryRow[18] = totalPaid.toFixed(2);
+      summaryRow[19] = totalFree.toFixed(2);
+      summaryRow[20] = totalExpense.toFixed(2);
+      summaryRow[22] = totalDiscount.toFixed(2);
+      summaryRow[23] = totalTaxable.toFixed(2);
+      summaryRow[24] = totalSgst.toFixed(2);
+      summaryRow[25] = totalCgst.toFixed(2);
+      summaryRow[27] = totalInvoice.toFixed(2);
+    }
+
     rows.push([]);
     rows.push(summaryRow);
+    return rows;
+  }
 
+  private exportToExcel(data: any[], filename: string, dbTotals?: any) {
+    if (!data || data.length === 0) {
+      this.notify.error('No data to export');
+      return;
+    }
 
-    // Create a simple HTML table for Excel
+    const headers = [
+      'JobCard', 'JobCard Date', 'Branch Name', 'Mechanic', 'Advisor',
+      'Repair Type', 'Insurance Company', 'Model Name', 'HSN/SAC',
+      'Invoice no', 'Invoice Customer', 'Mobile Number', 'Invoice Date',
+      'Register No', 'Chassis Number', 'Engine Number', 'KM Reading',
+      'Insurance Surveyor', 'Paid Service Amount', 'Free Service Amount',
+      'Expense Service Amount', 'Customer GSTN', 'Discount', 'Taxable Amount',
+      'SGST/UTGST(9)', 'CGST(9)', 'Invoice Type', 'Invoice Amount'
+    ];
+
+    const rows = this.buildSummaryExportRows(data, headers, dbTotals);
+
+    // Create a simple HTML table for Excel using plain literal DB values
     let html = '<table border="1"><thead><tr>';
-    headers.forEach(h => html += `<th>${h}</th>`);
+    headers.forEach(h => html += `<th>${this.escapeHtml(h)}</th>`);
     html += '</tr></thead><tbody>';
     rows.forEach(row => {
       html += '<tr>';
-      row.forEach(cell => html += `<td>${cell}</td>`);
+      row.forEach(cell => html += `<td>${this.escapeHtml(cell)}</td>`);
       html += '</tr>';
     });
     html += '</tbody></table>';
@@ -268,7 +289,7 @@ export class JobCardSummaryComponent implements OnInit {
     URL.revokeObjectURL(url);
   }
 
-  private exportToCSV(data: any[], filename: string) {
+  private exportToCSV(data: any[], filename: string, dbTotals?: any) {
     if (!data || data.length === 0) {
       this.notify.error('No data to export');
       return;
@@ -284,69 +305,11 @@ export class JobCardSummaryComponent implements OnInit {
       'SGST/UTGST(9)', 'CGST(9)', 'Invoice Type', 'Invoice Amount'
     ];
 
-    const rows: any[][] = data.map(r => [
-      r.inv_job_card_no || '',
-      this.formatDate(r.inv_jcard_date),
-      r.branch_name || '',
-      r.mechanic_name || '',
-      r.advisor_name || '',
-      r.inv_repair_typ || '',
-      r.icompany_name || '',
-      r.inv_modl || '',
-      '998729',
-      r.inv_no || '',
-      r.inv_cus || '',
-      r.inv_pho || '',
-      this.formatDate(r.inv_inv_date),
-      r.in_registr || '',
-      r.inv_chassis || '',
-      r.in_engine || '',
-      r.inv_km || '',
-      r.insurance_serveyor || '',
-      (r.inv_type === 'Paid Service' || r.inv_type === 'Cash') ? r.inv_total : '0',
-      (r.inv_type === 'Free Service' || r.inv_type === 'Free') ? r.inv_total : '0',
-      r.inv_type === 'Expense' ? r.inv_total : '0',
-      r.inv_cus_gstin || '',
-      r.inv_disc_total || '0',
-      r.inv_taxtotal || '0',
-      r.inv_sgstotal || '0',
-      r.inv_gsttotal || '0',
-      r.inv_type || '',
-      r.inv_total || '0'
-    ]);
-
-    let totalSgst = 0, totalCgst = 0, totalTaxable = 0, totalDiscount = 0, totalInvoice = 0, totalExpense = 0, totalFree = 0, totalPaid = 0;
-    data.forEach(r => {
-      totalSgst += +(r.inv_sgstotal || 0);
-      totalCgst += +(r.inv_gsttotal || 0);
-      totalTaxable += +(r.inv_taxtotal || 0);
-      totalDiscount += +(r.inv_disc_total || 0);
-      totalInvoice += +(r.inv_total || 0);
-      const type = r.inv_type || '';
-      const total = +(r.inv_total || 0);
-      if (type === 'Paid Service' || type === 'Cash') totalPaid += total;
-      else if (type === 'Free Service' || type === 'Free') totalFree += total;
-      else if (type === 'Expense') totalExpense += total;
-    });
-
-    const summaryRow = new Array(headers.length).fill('');
-    summaryRow[0] = `No.of JobCard: ${data.length}`;
-    summaryRow[18] = totalPaid.toFixed(2);
-    summaryRow[19] = totalFree.toFixed(2);
-    summaryRow[20] = totalExpense.toFixed(2);
-    summaryRow[22] = totalDiscount.toFixed(2);
-    summaryRow[23] = totalTaxable.toFixed(2);
-    summaryRow[24] = totalSgst.toFixed(2);
-    summaryRow[25] = totalCgst.toFixed(2);
-    summaryRow[27] = totalInvoice.toFixed(2);
-    
-    rows.push([]);
-    rows.push(summaryRow);
-
+    const rows = this.buildSummaryExportRows(data, headers, dbTotals);
 
     const csvContent = [
       headers.join(','),
-      ...rows.map(row => row.map(cell => `"${(cell || '').toString().replace(/"/g, '""')}"`).join(','))
+      ...rows.map(row => row.map(cell => `"${(cell ?? '').toString().replace(/"/g, '""')}"`).join(','))
     ].join('\n');
 
     const blob = new Blob(['\ufeff', csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -505,18 +468,22 @@ export class JobCardSummaryComponent implements OnInit {
     };
     this.api.getJobCardSummary(payload).subscribe({
       next: (d: any) => {
-        this.exportToExcel(d.data, 'JobCardSummary_All.xls');
+        this.exportToExcel(d.data, 'JobCardSummary_All.xls', d.totals);
       },
       error: () => this.notify.error('Failed to fetch data for export')
     });
   }
 
   exportCurrentExcel() {
-    this.exportToExcel(this.results(), 'JobCardSummary_Visible.xls');
+    const visible = this.results();
+    const dbTotals = visible.length === this.totalItems() ? this.totals() : undefined;
+    this.exportToExcel(visible, 'JobCardSummary_Visible.xls', dbTotals);
   }
 
   exportCurrentCSV() {
-    this.exportToCSV(this.results(), 'JobCardSummary_Visible.csv');
+    const visible = this.results();
+    const dbTotals = visible.length === this.totalItems() ? this.totals() : undefined;
+    this.exportToCSV(visible, 'JobCardSummary_Visible.csv', dbTotals);
   }
 
   getSelectedLabel(ids: any[], type: 'mechanics' | 'advisors' | 'insuranceCompanies' | 'repairTypes' | 'branches'): string {

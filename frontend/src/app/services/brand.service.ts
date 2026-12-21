@@ -32,6 +32,8 @@ export class BrandService {
     if (cached) {
       this.activeBrand.set(cached);
       this.applyBrandColors(cached.brand_color);
+      // Refresh in background so stale cache never persists
+      void this.fetchAndCacheBrand();
       return;
     }
 
@@ -54,29 +56,46 @@ export class BrandService {
     }
   }
 
-  private async fetchAndCacheBrand(): Promise<void> {
-    try {
-      const response = await firstValueFrom(
-        this.http.get<{ success: boolean; data: BrandConfig }>(`${this.BASE_URL}/brand/active`)
-      );
+  private getFallbackBrand(): BrandConfig {
+    const host = (typeof window !== 'undefined' ? window.location.hostname : '').toLowerCase();
+    if (host.includes('ktm')) {
+      return { brand_id: 1, brand_name: 'KTM', brand_color: '#ff5a00', brand_status: 1 };
+    }
+    if (host.includes('bajaj')) {
+      return { brand_id: 2, brand_name: 'BAJAJ', brand_color: '#0b5ed7', brand_status: 1 };
+    }
+    return { brand_id: 0, brand_name: 'SARATHY', brand_color: '#0b5ed7', brand_status: 1 };
+  }
 
-      if (response && response.success && response.data) {
-        const brand = response.data;
-        brand.brand_color = (brand.brand_color || '').trim();
-        
-        this.activeBrand.set(brand);
-        this.applyBrandColors(brand.brand_color);
-        try {
-          localStorage.setItem(this.BRAND_CACHE_KEY, JSON.stringify(brand));
-        } catch {}
-      } else if (!this.activeBrand()) {
-        this.applyBrandColors('#f36f21'); // Fallback orange
+  private async fetchAndCacheBrand(): Promise<void> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const response = await firstValueFrom(
+          this.http.get<{ success: boolean; data: BrandConfig }>(`${this.BASE_URL}/brand/active`)
+        );
+
+        if (response && response.success && response.data) {
+          const brand = response.data;
+          brand.brand_color = (brand.brand_color || '').trim();
+
+          this.activeBrand.set(brand);
+          this.applyBrandColors(brand.brand_color);
+          try {
+            localStorage.setItem(this.BRAND_CACHE_KEY, JSON.stringify(brand));
+          } catch {}
+          return;
+        }
+      } catch (error) {
+        if (attempt === 1) {
+          console.error('❌ Failed to fetch brand config:', error);
+        }
       }
-    } catch (error) {
-      console.error('❌ Failed to fetch brand config:', error);
-      if (!this.activeBrand()) {
-        this.applyBrandColors('#f36f21'); // Fallback orange
-      }
+    }
+
+    if (!this.activeBrand()) {
+      const fallback = this.getFallbackBrand();
+      this.activeBrand.set(fallback);
+      this.applyBrandColors(fallback.brand_color);
     }
   }
 

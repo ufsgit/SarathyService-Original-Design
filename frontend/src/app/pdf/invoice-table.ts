@@ -51,7 +51,7 @@ export function buildTableAndSummary(inv: any, items: any[]): Content[] {
             { text: String(idx + 1), alignment: 'center', fontSize: 7.5, margin: [0, 2, 0, 2] },
             { text: String(item.lc_lab_code || ''), alignment: 'center', fontSize: 7.5, margin: [0, 2, 0, 2] },
             { text: name, alignment: 'left', fontSize: 7.5, margin: [0, 2, 0, 2] },
-            { text: fmt(item.lc_rate, 0), alignment: 'right', fontSize: 7.5, margin: [0, 2, 0, 2] },
+            { text: p(item.lc_rate) % 1 === 0 ? fmt(item.lc_rate, 0) : fmt(item.lc_rate, 2), alignment: 'right', fontSize: 7.5, margin: [0, 2, 0, 2] },
             { text: fmt(disc, 2), alignment: 'right', fontSize: 7.5, margin: [0, 2, 0, 2] },
             { text: fmt(taxable, 2), alignment: 'right', fontSize: 7.5, margin: [0, 2, 0, 2] },
             { text: fmt(item.lc_sgst_p, 0), alignment: 'center', fontSize: 7.5, margin: [0, 2, 0, 2] },
